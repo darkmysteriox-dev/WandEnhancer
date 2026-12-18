@@ -1,3 +1,5 @@
+name: Build Windows EXE
+
 on:
   workflow_dispatch:
 
@@ -5,25 +7,26 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Find project and publish
+      - name: Build all projects
         shell: pwsh
         run: |
-          $proj = Get-ChildItem -Recurse -Filter *.csproj | Select-Object -First 1
-          if (-not $proj) {
-            Write-Error "No se encontró ningún archivo .csproj en el repositorio."
-            exit 1
+          $projects = Get-ChildItem -Recurse -Filter *.csproj
+          $projects | ForEach-Object { Write-Host "Proyecto: $($_.FullName)" }
+          foreach ($p in $projects) {
+            dotnet publish $p.FullName -c Release -r win-x64 --self-contained false -o out
           }
-          Write-Host "Compilando proyecto: $($proj.FullName)"
-          dotnet publish $proj.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
-          Write-Host "Archivos generados en out:"
-          Get-ChildItem out -Recurse
+          Write-Host "Archivos en out:"
+          Get-ChildItem out -Recurse -ErrorAction SilentlyContinue
+          Write-Host "Todos los .exe en el repo:"
+          Get-ChildItem -Recurse -Filter *.exe | Select-Object FullName
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
