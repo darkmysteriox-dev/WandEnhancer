@@ -10,23 +10,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
+      - name: Setup NuGet
+        uses: nuget/setup-nuget@v2
 
-      - name: Build all projects
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore
+
+      - name: Build WandEnhancer
+        run: msbuild WandEnhancer\WandEnhancer.csproj /p:Configuration=Release /p:Platform=AnyCPU
+
+      - name: Collect EXE
         shell: pwsh
         run: |
-          $projects = Get-ChildItem -Recurse -Filter *.csproj
-          $projects | ForEach-Object { Write-Host "Proyecto: $($_.FullName)" }
-          foreach ($p in $projects) {
-            dotnet publish $p.FullName -c Release -r win-x64 --self-contained false -o out
-          }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Get-ChildItem WandEnhancer\bin\Release -Recurse -Include *.exe,*.dll | Copy-Item -Destination out -Force
           Write-Host "Archivos en out:"
-          Get-ChildItem out -Recurse -ErrorAction SilentlyContinue
-          Write-Host "Todos los .exe en el repo:"
-          Get-ChildItem -Recurse -Filter *.exe | Select-Object FullName
+          Get-ChildItem out
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
